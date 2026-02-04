@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>国語マスター：二大試練（修正版）</title>
+    <style>
+        :root { --main: #1976d2; --hidden: #4a148c; --bg: #f5f5f5; --gold: #ffd700; --miss: #d32f2f; }
+        body { font-family: sans-serif; background: var(--bg); text-align: center; padding: 10px; color: #333; }
+        .container { background: white; max-width: 550px; margin: 0 auto; padding: 25px; border-radius: 20px; border: 4px solid var(--main); box-shadow: 0 10px 25px rgba(0,0,0,0.1); position: relative; }
+        .hidden-mode { border-color: var(--hidden); background: #f3e5f5; }
+        .char { font-size: 50px; margin-bottom: 10px; display: block; }
+        .q-tag { display: inline-block; padding: 5px 15px; background: var(--main); color: white; border-radius: 50px; font-size: 0.8rem; margin-bottom: 10px; }
+        .hidden-mode .q-tag { background: var(--hidden); }
+        .q-text { font-size: 1.15rem; font-weight: bold; margin-bottom: 20px; line-height: 1.6; background: #fff; padding: 15px; border-radius: 10px; min-height: 4em; display: flex; align-items: center; justify-content: center; border: 1px solid #eee; }
+        .btn { padding: 14px; width: 100%; background: white; color: var(--main); border: 2px solid var(--main); border-radius: 50px; font-size: 1rem; cursor: pointer; font-weight: bold; margin-bottom: 10px; transition: 0.2s; box-shadow: 0 3px 0 var(--main); }
+        .hidden-mode .btn { color: var(--hidden); border-color: var(--hidden); box-shadow: 0 3px 0 var(--hidden); }
+        .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+        #cert { display: none; background: #fff; border: 10px double var(--gold); padding: 30px; border-radius: 15px; }
+        .unlock-msg { color: #4a148c; font-weight: bold; animation: flash 1s infinite; }
+        @keyframes flash { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    </style>
+</head>
+<body>
+
+<div class="container" id="main-area">
+    <div id="start-screen">
+        <span class="char">🛡️</span>
+        <h1>5年生 国語の試練</h1>
+        <p>第1ステージ（10問）を突破して<br>伝説のステージ（15問）を解放せよ！</p>
+        <button class="btn" onclick="initGame(1)">冒険を始める</button>
+    </div>
+
+    <div id="game-screen" style="display:none;">
+        <p style="font-size:0.9rem;"><span id="stage-name">通常ステージ</span>: 残り <span id="q-remain">0</span>問</p>
+        <div id="q-category" class="q-tag"></div>
+        <div id="q-text" class="q-text"></div>
+        <div id="choices"></div>
+        <div id="feedback"></div>
+    </div>
+
+    <div id="clear-screen" style="display:none;">
+        <span class="char">🔓</span>
+        <h2 class="unlock-msg">隠しステージ解放！</h2>
+        <p>第1ステージ突破おめでとう！<br>ここからは、さらにハイレベルな15問だ！</p>
+        <button class="btn" style="background:var(--hidden); color:white;" onclick="initGame(2)">伝説のステージへ挑む</button>
+    </div>
+
+    <div id="failed-screen" style="display:none;">
+        <span class="char">💀</span>
+        <h2 style="color:var(--miss)">道は閉ざされた…</h2>
+        <div id="fail-msg" style="margin-bottom:20px; text-align:left; background:#fff0f0; padding:15px; border-radius:10px;"></div>
+        <button class="btn" onclick="location.reload()">最初から修行する</button>
+    </div>
+
+    <div id="cert">
+        <h2 style="color:var(--gold)">👑 伝説の国語マスター 👑</h2>
+        <p>全ての試練をノーミスで突破し、<br>言葉の真理に到達したことを証明します。</p>
+        <div style="text-align: left; background:#f9f9f9; padding:15px; border-radius:10px; margin:20px 0; border-left:5px solid var(--gold);">
+            <p><b>認定番号:</b> <span id="cert-id"></span></p>
+            <p><b>称号:</b> 黄金の言葉使い</p>
+        </div>
+        <button class="btn" onclick="location.reload()">タイトルへ戻る</button>
+    </div>
+</div>
+
+<script>
+// 問題プール：第1ステージ用（20問）
+const pool1 = [
+    { cat: "接続詞", q: "「雨が降った。（　）、試合は中止だ。」", c: ["しかし", "だから", "つまり", "あるいは"], a: 1, e: "原因と結果をつなぐ順接の「だから」が正解です。" },
+    { cat: "対義語", q: "「供給（きょうきゅう）」の反対の意味の言葉は？", c: ["需要", "提供", "要求", "協力"], a: 0, e: "「ほしい（需要）」と「あたえる（供給）」は対になる関係です。" },
+    { cat: "類義語", q: "「絶好」と同じ意味の言葉は？", c: ["絶対", "最高", "最後", "絶交"], a: 1, e: "「最高に良い」という意味です。" },
+    { cat: "ことわざ", q: "「弘法にも筆の誤り」と同じ意味なのは？", c: ["猿も木から落ちる", "石の上にも三年", "笑う門には福来たる"], a: 0, e: "名人も失敗することがある、という意味です。" },
+    { cat: "慣用句", q: "「得意で誇らしい」という意味は？", c: ["鼻が利く", "鼻が高い", "鼻をあかす"], a: 1, e: "誇らしいときは「鼻が高い」と言います。" },
+    { cat: "敬語", q: "先生に「食べる？」と聞くときの正しい言い方は？", c: ["食べられますか", "お食べになりますか", "いただきますか"], a: 1, e: "目上の人には尊敬語「お〜になる」を使います。" },
+    { cat: "漢字", q: "「ボールを（　）。」", c: ["捕る", "取る", "撮る", "採る"], a: 0, e: "動くものを捕まえるときは「捕」を使います。" },
+    { cat: "文法", q: "「白い雲が流れる」の主語はどれ？", c: ["白い", "雲が", "流れる"], a: 1, e: "「何が」にあたる「雲が」が主語です。" },
+    { cat: "四字熟語", q: "「命がけで全力でがんばる」のはどれ？", c: ["一日一歩", "一生懸命", "一石二鳥"], a: 1, e: "「一生懸命」が正解です。" },
+    { cat: "文学", q: "『注文の多い料理店』を書いたのは誰？", c: ["夏目漱石", "宮沢賢治", "芥川龍之介"], a: 1, e: "宮沢賢治の代表作の一つです。" },
+    { cat: "敬語", q: "自分が行くことを伝える丁寧な言い方は？", c: ["参ります", "いらっしゃいます", "行かれます"], a: 0, e: "自分を低く言う謙譲語は「参る」です。" },
+    { cat: "意味", q: "「安堵（あんど）する」と同じ意味は？", c: ["あきらめる", "安心する", "あわてる"], a: 1, e: "ほっとする、安心するという意味です。" },
+    { cat: "辞書", q: "「あき」と「あきらめる」先に載っているのは？", c: ["あき", "あきらめる"], a: 0, e: "文字数が少ない「あき」が先です。" },
+    { cat: "俳句", q: "俳句に必ず入れる季節の言葉は？", c: ["季語", "枕詞", "五七五"], a: 0, e: "「季語」を入れるのが約束です。" },
+    { cat: "複合語", q: "「消しゴム」の組み合わせはどれ？", c: ["和語＋和語", "和語＋外来語", "漢語＋外来語"], a: 1, e: "和語（消し）＋外来語（ゴム）です。" },
+    { cat: "漢字", q: "「（　）をはかる。」（重さを調べる）", c: ["計る", "図る", "量る", "測る"], a: 2, e: "重さは「量る」を使います。" },
+    { cat: "反対語", q: "「単純」の反対の意味の言葉は？", c: ["複雑", "単独", "純粋"], a: 0, e: "入り組んでいることを「複雑」と言います。" },
+    { cat: "主述", q: "「弟がケーキを食べた」の述語はどれ？", c: ["弟が", "ケーキを", "食べた"], a: 2, e: "「どうした」にあたる「食べた」が述語です。" },
+    { cat: "慣用句", q: "「見込みがないのであきらめる」という意味なのは？", c: ["さじを投げる", "足を洗う", "手を引く"], a: 0, e: "医者が薬を調合する「さじ」を投げ出したことが語源です。" },
+    { cat: "読解", q: "文の最後につく「。」の名前は？", c: ["句点", "読点", "中点"], a: 0, e: "「。」は句点（くてん）と言います。" }
+];
+
+// 問題プール：隠しステージ用（30問）
+const pool2 = [
+    { cat: "敬語", q: "先生の持ち物を丁寧に言うなら？", c: ["先生の持ち物", "先生のお持ち物", "先生のいただき物"], a: 1, e: "持ち物に「お」をつけて尊敬の意を表します。" },
+    { cat: "文学", q: "『ごんぎつね』を書いたのは誰？", c: ["新美南吉", "宮沢賢治", "太宰治"], a: 0, e: "新美南吉の不朽の名作です。" },
+    { cat: "複合語", q: "「電子メール」の構成は？", c: ["和語＋外来語", "漢語＋外来語", "外来語＋外来語"], a: 1, e: "漢語（電子）＋外来語（メール）です。" },
+    { cat: "四字熟語", q: "「一期一会」の正しい意味は？", c: ["一生に一度の出会い", "一度に二つの得", "毎日が同じことの繰り返し"], a: 0, e: "茶道の心得から来た、出会いを大切にする言葉です。" },
+    { cat: "漢字", q: "「計画を（　）。」（立てる・考える）", c: ["計る", "図る", "測る", "量る"], a: 1, e: "工夫して計画することは「図る」を使います。" },
+    { cat: "接続詞", q: "「空が暗い。（　）、雨が降るだろう。」", c: ["つまり", "あるいは", "したがって"], a: 2, e: "前の事柄から判断を導く「したがって」が適切です。" },
+    { cat: "ことわざ", q: "「苦労すれば後で報われる」という意味なのは？", c: ["石の上にも三年", "急がば回れ", "捕らぬ狸の皮算用"], a: 0, e: "つらくても辛抱すれば道が開けるという意味です。" },
+    { cat: "慣用句", q: "「ひどく怒って、機嫌を悪くする」のは？", c: ["腹を立てる", "冠を曲げる", "へそを曲げる"], a: 0, e: "「腹を立てる」が正解。「へそを曲げる」はひねくれる意味です。" },
+    { cat: "短歌", q: "短歌の音の数は全部でいくつ？", c: ["17音", "31音", "20音"], a: 1, e: "5-7-5-7-7の合計31音です。" },
+    { cat: "文法", q: "「とても」のように、他の言葉を詳しく説明する言葉は？", c: ["主語", "述語", "修飾語"], a: 2, e: "飾る言葉、修飾語（しゅうしょくご）です。" },
+    { cat: "敬語", q: "先生に対して「お名前を聞く」時の正しい言い方は？", c: ["お名前を伺う", "お名前を名乗る", "お名前を聞かれる"], a: 0, e: "「聞く」の謙譲語「伺う（うかがう）」を使います。" },
+    { cat: "意味", q: "「おびただしい」の正しい意味はどれ？", c: ["非常に多い", "恐ろしい", "珍しい"], a: 0, e: "数や量がすごい、という意味です。" },
+    { cat: "特別な読み", q: "「二十歳」の正しい読み方は？", c: ["にじゅうさい", "はたち", "はつか"], a: 1, e: "特別な読み方で「はたち」と読みます。" },
+    { cat: "略語", q: "「国連」の正式な名前は何？", c: ["国際連合", "国家連合", "国際連盟"], a: 0, e: "「国際連合」です。「国際連盟」は戦前の組織です。" },
+    { cat: "対義語", q: "「客観的（きゃっかんてき）」の反対はどれ？", c: ["主観的", "楽観的", "悲観的"], a: 0, e: "自分だけの考え（主観）と、外からの視点（客観）は反対です。" },
+    { cat: "漢字", q: "「期待に（　）。」（答えたり報いたりする）", c: ["答える", "応える", "堪える"], a: 1, e: "反応する、報いる場合は「応える」が適切です。" },
+    { cat: "慣用句", q: "「そればかり好んで、夢中になる」ことは？", c: ["目がない", "目が高い", "目を丸くする"], a: 0, e: "「甘いものに目がない」のように使います。" },
+    { cat: "文学", q: "『吾輩は猫である』の作者は？", c: ["夏目漱石", "芥川龍之介", "森鴎外"], a: 0, e: "千円札の顔でもあった夏目漱石です。" },
+    { cat: "意味", q: "「いとわない」の正しい意味は？", c: ["嫌がらない", "気にしない", "終わらない"], a: 0, e: "苦労を「いとわない（嫌がらずにやる）」のように使います。" },
+    { cat: "四字熟語", q: "「信じているような、疑っているような様子」は？", c: ["付和雷同", "半信半疑", "疑心暗鬼"], a: 1, e: "半分信じて半分疑う「半信半疑」です。" },
+    { cat: "漢字", q: "「（　）を正す。」（気持ちを引き締める）", c: ["襟", "袖", "裾"], a: 0, e: "「襟（えり）を正す」と言います。" },
+    { cat: "敬語", q: "自分が「先生に申し上げる」の「申し上げる」は何語？", c: ["尊敬語", "謙譲語", "丁寧語"], a: 1, e: "自分の動作を下げる謙譲語です。" },
+    { cat: "慣用句", q: "「あまりのことに驚いて動けなくなる」のは？", c: ["腰を抜かす", "足をすくわれる", "手を焼く"], a: 0, e: "驚きを表現する定番の言葉です。" },
+    { cat: "接続詞", q: "「彼は足が速い。（　）、勉強も得意だ。」", c: ["さらに", "しかし", "なぜなら"], a: 0, e: "情報を付け加える「さらに」が正解です。" },
+    { cat: "俳句", q: "「目には青葉 山ほととぎす 初がつお」の季節はいつ？", c: ["春", "夏", "秋", "冬"], a: 1, e: "青葉、ほととぎす、カツオは全て夏の季語です。" },
+    { cat: "意味", q: "「たしなめる」の正しい意味はどれ？", c: ["反省させる", "なだめる", "注意する"], a: 2, e: "悪いところを反省するように、軽く注意することです。" },
+    { cat: "辞書", q: "「かんしゃ」と「かんじ」、国語辞典で先にくるのは？", c: ["かんしゃ", "かんじ"], a: 0, e: "「し（shi）」は「じ（ji）」よりも先です。" },
+    { cat: "漢字", q: "「（　）を犯す。」（失敗や罪をすること）", c: ["過ち", "誤り", "誤算"], a: 0, e: "「過ちを犯す」という組み合わせが一般的です。" },
+    { cat: "ことわざ", q: "「勝っても油断せず、気を引き締めろ」という意味なのは？", c: ["勝って兜の緒を締めよ", "壁に耳あり障子に目あり", "備えあれば憂いなし"], a: 0, e: "戦国時代の武士の教えが元になっています。" },
+    { cat: "総仕上げ", q: "「話がはずむ」の正しい意味はどれ？", c: ["楽しく話し続ける", "話が途切れる", "声が大きくなる"], a: 0, e: "会話が盛り上がる様子を指します。" }
+];
+
+let currentGameQuestions = [];
+let currentIdx = 0;
+let currentStage = 1;
+
+function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+}
+
+function initGame(stage) {
+    currentStage = stage;
+    const pool = (stage === 1) ? pool1 : pool2;
+    const count = (stage === 1) ? 10 : 15;
+    
+    let shuffledPool = shuffle([...pool]);
+    currentGameQuestions = shuffledPool.slice(0, count);
+    currentIdx = 0;
+
+    document.getElementById("start-screen").style.display = "none";
+    document.getElementById("clear-screen").style.display = "none";
+    document.getElementById("game-screen").style.display = "block";
+    
+    if(stage === 2) {
+        document.getElementById("main-area").classList.add("hidden-mode");
+        document.getElementById("stage-name").innerText = "伝説の隠しステージ";
+    }
+    
+    showQuestion();
+}
+
+function showQuestion() {
+    const data = currentGameQuestions[currentIdx];
+    document.getElementById("q-category").innerText = data.cat;
+    document.getElementById("q-text").innerText = data.q;
+    document.getElementById("q-remain").innerText = currentGameQuestions.length - currentIdx;
+    document.getElementById("feedback").innerText = "";
+    
+    const choiceArea = document.getElementById("choices");
+    choiceArea.innerHTML = "";
+    data.c.forEach((choice, i) => {
+        const btn = document.createElement("button");
+        btn.className = "btn";
+        btn.innerText = choice;
+        btn.onclick = () => checkAnswer(i);
+        choiceArea.appendChild(btn);
+    });
+}
+
+function checkAnswer(idx) {
+    const data = currentGameQuestions[currentIdx];
+    const btns = document.getElementById("choices").children;
+    for (let b of btns) b.disabled = true;
+
+    if (idx === data.a) {
+        document.getElementById("feedback").innerHTML = "<span style='color:green;'>⭕ 正解！</span>";
+        setTimeout(() => {
+            currentIdx++;
+            if (currentIdx < currentGameQuestions.length) {
+                showQuestion();
+            } else {
+                if(currentStage === 1) showStageClear();
+                else showFinalCert();
+            }
+        }, 800);
+    } else {
+        document.getElementById("game-screen").style.display = "none";
+        document.getElementById("failed-screen").style.display = "block";
+        document.getElementById("fail-msg").innerHTML = `
+            <p>間違えた問題：<b>${data.q}</b></p>
+            <p>正解は「<b>${data.c[data.a]}</b>」でした。<br><small>${data.e}</small></p>
+        `;
+    }
+}
+
+function showStageClear() {
+    document.getElementById("game-screen").style.display = "none";
+    document.getElementById("clear-screen").style.display = "block";
+}
+
+function showFinalCert() {
+    document.getElementById("game-screen").style.display = "none";
+    const cert = document.getElementById("cert");
+    cert.style.display = "block";
+    document.getElementById("cert-id").innerText = "MASTER-" + Math.random().toString(36).substr(2, 8).toUpperCase();
+}
+</script>
+</body>
+</html>
